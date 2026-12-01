@@ -11,6 +11,7 @@ import {
   type Ability,
   type AbilitySlot,
   type AgentLevel,
+  type CharacterLifeStatus,
   type PlaySheet,
 } from "@/types/character";
 
@@ -31,10 +32,12 @@ import {
 import { getFactionLogo, FACTION_LOGO } from "@/app/(erp)/erp/personnel/_constants";
 import { preferOptimizedPublicImagePath } from "@/lib/asset-path";
 import { finalCharacterStat } from "@/lib/character/stats";
+import { formatDate } from "@/lib/format/date";
 import {
   getCharacterDisplayName,
   getCharacterRoleLine,
 } from "@/lib/format/character-display";
+import { getPersonnelLifeStatus } from "@/lib/personnel-activity";
 
 import { ABILITY_SLOTS } from "../_form-utils";
 
@@ -74,6 +77,8 @@ interface Props {
    * NPC 는 undefined 로 전달 → 패널 자체 미노출.
    */
   playSheet?: PlaySheet;
+  lifeStatus?: CharacterLifeStatus;
+  lifeStatusAt?: Date | string;
 }
 
 /**
@@ -176,7 +181,10 @@ export default function PosterHero({
   roleDetail,
   notes,
   playSheet,
+  lifeStatus,
+  lifeStatusAt,
 }: Props) {
+  const status = getPersonnelLifeStatus(lifeStatus, lifeStatusAt);
   // HERO 이미지 뷰 토글 — main(기본) ↔ poster(옵션). 두 자산 모두 있을 때만 토글 노출.
   const optimizedMainImage = mainImage
     ? preferOptimizedPublicImagePath(mainImage)
@@ -434,7 +442,19 @@ export default function PosterHero({
                   />
                   VITALS
                 </span>
-                <span className={styles.hero__statusDot}>STATUS · ACTIVE</span>
+                <div
+                  className={styles.hero__status}
+                  data-deceased={status.deceased || undefined}
+                >
+                  <span className={styles.hero__statusDot}>
+                    STATUS · {status.label}
+                  </span>
+                  {status.confirmedAt ? (
+                    <small className={styles.hero__statusDate}>
+                      사망 확정일 {formatDate(status.confirmedAt, "numeric")}
+                    </small>
+                  ) : null}
+                </div>
               </div>
               <VitalBarRow
                 label="HP"

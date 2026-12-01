@@ -16,6 +16,25 @@
   border-radius: var(--radius-sm);
 }
 
+.sessionDossierLink {
+  color: var(--gold);
+  text-underline-offset: 0.2em;
+}
+
+.previousSessionActivity {
+  margin-top: 10px;
+}
+
+.previousSessionActivity > summary {
+  padding: 8px 0;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.previousSessionActivity[open] > summary {
+  margin-bottom: 4px;
+}
+
 /* Top action / sync row */
 
 .detailToolbar {

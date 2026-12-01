@@ -12,6 +12,7 @@ const files = {
   catalogDetail: new URL("../../../../(erp)/erp/wiki/catalog/item/[key]/page.tsx", import.meta.url),
   personnelPage: new URL("../../../../(erp)/erp/personnel/[id]/page.tsx", import.meta.url),
   personnelApi: new URL("../../personnel/[id]/route.ts", import.meta.url),
+  personnelDetail: new URL("../../../../../lib/personnel-detail.ts", import.meta.url),
   personnelLinks: new URL("../../../../../lib/personnel-related-reports.ts", import.meta.url),
   loreSearch: new URL("../../../../../lib/db/lore-search.ts", import.meta.url),
 };
@@ -46,9 +47,10 @@ test("보고서 본문·목록·역링크 소비자는 서버에서 viewer role�
 
   assert.match(source.wikiDetail, /listVisibleSessionReportRefs\(session\.user\.role\)/u);
   assert.match(source.catalogDetail, /listVisibleSessionReports\(session\.user\.role\)/u);
-  assert.match(source.personnelPage, /session\.user\.role/u);
-  assert.match(source.personnelApi, /session\.user\.role/u);
-  assert.match(source.personnelLinks, /findSessionReportsForPersonnel\([\s\S]*viewerRole/u);
+  assert.match(source.personnelPage, /loadPersonnelDetail\(character, session\.user/u);
+  assert.match(source.personnelApi, /loadPersonnelDetail\(character, session\.user/u);
+  assert.match(source.personnelDetail, /findPersonnelRelatedReports\([\s\S]*viewer\.role\)/u);
+  assert.match(source.personnelLinks, /sessionReportVisibilityFilter\(viewerRole\)/u);
 });
 
 test("통합 검색은 index live-check와 fallback 모두 report visibility를 강제한다", async () => {

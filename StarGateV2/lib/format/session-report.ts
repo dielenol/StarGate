@@ -29,7 +29,6 @@ interface OperationReportNumberPreset {
   series: OperationReportSeries;
   sequence: number;
   number: string;
-  sortOrder: number;
 }
 
 const OPERATION_REPORT_NUMBER_PRESETS: Record<
@@ -40,151 +39,126 @@ const OPERATION_REPORT_NUMBER_PRESETS: Record<
     series: "regular",
     sequence: 1,
     number: "01",
-    sortOrder: 10,
   },
   "NOSB-S1E1-MINI": {
     series: "regular",
     sequence: 1.5,
     number: "01.5",
-    sortOrder: 20,
   },
   "NOSB-S1E2-CHOICE": {
     series: "regular",
     sequence: 2,
     number: "02",
-    sortOrder: 30,
   },
   "NOSB-S1E2-MINI": {
     series: "regular",
     sequence: 2.5,
     number: "02.5",
-    sortOrder: 40,
   },
   "NOSB-S1E3-PHANTOM": {
     series: "regular",
     sequence: 3,
     number: "03",
-    sortOrder: 50,
   },
   "NOSB-S1E4-PRATO-PART1": {
     series: "regular",
     sequence: 4,
     number: "04",
-    sortOrder: 60,
   },
   "NOSB-S1E4-PRATO-PART2": {
     series: "regular",
     sequence: 4.5,
     number: "04.5",
-    sortOrder: 70,
   },
   "NOSB-S1E5-EVIL-PART1": {
     series: "regular",
     sequence: 5,
     number: "05",
-    sortOrder: 80,
   },
   "NOSB-S1E5-EVIL-PART2": {
     series: "regular",
     sequence: 5.5,
     number: "05.5",
-    sortOrder: 90,
   },
   "NOSB-S1E6-TURNING-POINT-PART1": {
     series: "regular",
     sequence: 6,
     number: "06",
-    sortOrder: 100,
   },
   "NOSB-S1E6-TURNING-POINT-PART2": {
     series: "regular",
     sequence: 6.5,
     number: "06.5",
-    sortOrder: 105,
   },
   "NOSB-S1E7-DESIRE-PART1": {
     series: "regular",
     sequence: 7,
     number: "07",
-    sortOrder: 107,
   },
   "NOSB-S1E7-DESIRE-PART2": {
     series: "regular",
     sequence: 7.5,
     number: "07.5",
-    sortOrder: 109,
   },
   "NOSB-S1E8-MARGARET-RECOVERY-PART1": {
     series: "regular",
     sequence: 8,
     number: "08",
-    sortOrder: 109.5,
   },
   "NOSB-S1E8-MARGARET-RECOVERY-PART2": {
     series: "regular",
     sequence: 8.5,
     number: "08.5",
-    sortOrder: 109.75,
   },
   "NOSB-S1E9-NOVUS-ORDO-PART1": {
     series: "regular",
     sequence: 9,
     number: "09",
-    sortOrder: 109.875,
   },
   "NOSB-S1E9-NOVUS-ORDO-PART2": {
     series: "regular",
     sequence: 9.5,
     number: "09.5",
-    sortOrder: 109.9375,
   },
   "NOSB-MINI-S1E1-NEW-DUBLIN": {
     series: "mini",
     sequence: 1,
     number: "MINI01",
-    sortOrder: 110,
   },
   "NOSB-MINI-MINI-LEGACY": {
     series: "mini",
     sequence: 2,
     number: "MINI02",
-    sortOrder: 120,
   },
   "NOSB-MINI-5959-CONTAINMENT": {
     series: "mini",
     sequence: 3,
     number: "MINI03",
-    sortOrder: 130,
   },
   "NOSB-MINI-HWAYANGYEONHWA": {
     series: "mini",
     sequence: 4,
     number: "MINI04",
-    sortOrder: 140,
   },
   "NOSB-MINI-ROMANTID": {
     series: "mini",
     sequence: 5,
     number: "MINI05",
-    sortOrder: 150,
   },
   "NOSB-MINI-NEVED": {
     series: "mini",
     sequence: 6,
     number: "MINI06",
-    sortOrder: 160,
   },
   "NOSB-MINI-LULLABY-PART1": {
     series: "mini",
     sequence: 7,
     number: "MINI07",
-    sortOrder: 170,
   },
   "NOSB-MINI-LULLABY-PART2": {
     series: "mini",
     sequence: 7.5,
     number: "MINI07.5",
-    sortOrder: 175,
   },
 };
 
@@ -309,15 +283,16 @@ function getPresetByTitle(
     return OPERATION_REPORT_NUMBER_PRESETS["NOSB-S1E2-CHOICE"];
   }
 
+  const isFirstEpisode = /s1e1(?!\d)/u.test(title);
   if (
-    title.includes("s1e1") &&
+    isFirstEpisode &&
     title.includes("질서") &&
     title.includes("미니")
   ) {
     return OPERATION_REPORT_NUMBER_PRESETS["NOSB-S1E1-MINI"];
   }
 
-  if (title.includes("s1e1") || title.includes("질서")) {
+  if (isFirstEpisode || title.includes("질서")) {
     return OPERATION_REPORT_NUMBER_PRESETS["NOSB-S1E1-ORDER"];
   }
 
@@ -384,10 +359,14 @@ function parseReportSequence(
   return Number.isFinite(value) ? value : fallback;
 }
 
-function reportSortOrder(
-  report: Pick<OperationReportNumberSource, "sessionId" | "sessionTitle">,
-): number {
-  return getReportPreset(report)?.sortOrder ?? Number.POSITIVE_INFINITY;
+// 정규·미니의 기존 순서를 유지하고, 신규 번호는 보고서가 저장한 값으로 정렬한다.
+function reportSortKey(report: OperationReportNumberSource): [number, number] {
+  const preset = getReportPreset(report);
+  if (preset) return [preset.series === "regular" ? 0 : 1, preset.sequence];
+
+  const number = getExplicitReportNumber(report);
+  const match = number?.match(/^(MINI)?(\d+(?:\.\d+)?)$/iu);
+  return match ? [match[1] ? 1 : 0, Number(match[2])] : [2, 0];
 }
 
 export function getOperationReportSeries(
@@ -434,12 +413,14 @@ export function buildOperationReportNumbering<T extends OperationReportNumberSou
   let miniSequence = 0;
 
   return [...reports]
-    .sort(
-      (left, right) =>
-        reportSortOrder(left) - reportSortOrder(right) ||
-        reportTime(left) - reportTime(right) ||
-        left.sessionId.localeCompare(right.sessionId, "en"),
-    )
+    .sort((left, right) => {
+      const [leftSeries, leftSequence] = reportSortKey(left);
+      const [rightSeries, rightSequence] = reportSortKey(right);
+      return leftSeries - rightSeries
+        || leftSequence - rightSequence
+        || reportTime(left) - reportTime(right)
+        || left.sessionId.localeCompare(right.sessionId, "en");
+    })
     .map((report) => {
       const series = getOperationReportSeries(report);
       const preset = getReportPreset(report);

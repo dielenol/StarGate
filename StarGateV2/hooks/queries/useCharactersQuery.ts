@@ -3,14 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useRealtimeRefetchInterval } from "@/lib/realtime/client-context";
 import type {
   AgentCharacter,
-  Character,
   CharacterTier,
 } from "@/types/character";
 import type {
   AgentCharacterCard,
   CharacterListItem,
 } from "@/lib/db/characters";
-import type { PersonnelRelatedReport } from "@/lib/personnel-related-reports";
+import type { CharacterSessionActivityDto, PersonnelDetailDto } from "@/lib/personnel-detail";
 
 export type AgentTierFilter = CharacterTier | "ALL";
 export type AgentCharacterCardDto = Omit<AgentCharacterCard, "_id"> & {
@@ -20,12 +19,15 @@ export type AgentCharacterCardDto = Omit<AgentCharacterCard, "_id"> & {
 export type CharacterListItemDto = Omit<CharacterListItem, "_id"> & {
   _id: string;
 };
-export interface PersonnelDetailDto {
-  character: Character;
-  relatedReports: PersonnelRelatedReport[];
-}
-
 const CHARACTER_STALE_TIME_MS = 20 * 60 * 1000;
+const PERSONNEL_DETAIL_QUERY_OPTIONS = {
+  staleTime: 0,
+  gcTime: 0,
+  // 보고서 ACL/세션 등급 변경은 실시간 갱신 이벤트가 없어도 재검사한다.
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: true,
+  refetchIntervalInBackground: false,
+} as const;
 
 /**
  * 캐시 키 매트릭스 (Phase 4)
@@ -35,7 +37,7 @@ const CHARACTER_STALE_TIME_MS = 20 * 60 * 1000;
  *  ["characters", "agent", tier]       — tier 별 AGENT 카탈로그
  *  ["characters", "agent", "id", id]   — 개별 AGENT detail
  *  ["personnel"]                       — `/erp/personnel` 마스킹 카탈로그
- *  ["personnel", id]                   — 개별 dossier
+ *  ["personnel", id, viewerScope]      — 뷰어별 개별 dossier
  */
 
 export const characterKeys = {
@@ -55,6 +57,10 @@ export const characterKeys = {
 export const personnelKeys = {
   all: ["personnel"] as const,
   byId: (id: string) => ["personnel", id] as const,
+  detail: (id: string, viewerScope: string) =>
+    [...personnelKeys.byId(id), viewerScope] as const,
+  activity: (id: string, viewerScope: string) =>
+    [...personnelKeys.byId(id), "activity", viewerScope] as const,
 } as const;
 
 /* ── Fetchers ── */
@@ -82,14 +88,20 @@ async function fetchPersonnelCharacters(): Promise<CharacterListItemDto[]> {
   return data.characters;
 }
 
-async function fetchPersonnelCharacterById(id: string): Promise<PersonnelDetailDto> {
-  const res = await fetch(`/api/erp/personnel/${id}`);
-  if (!res.ok) throw new Error("dossier 를 불러올 수 없습니다.");
-  const data = await res.json();
-  return {
-    character: data.character as Character,
-    relatedReports: (data.relatedReports ?? []) as PersonnelRelatedReport[],
-  };
+async function fetchScopedPersonnelData<T extends { viewerScope: string }>(
+  url: string,
+  viewerScope: string,
+  signal: AbortSignal,
+): Promise<T | null> {
+  const res = await fetch(url, { cache: "no-store", signal });
+  if (res.status === 401 || res.status === 403 || res.status === 404) return null;
+  if (!res.ok) {
+    const actualScope = res.headers.get("X-Personnel-Viewer-Scope");
+    if (actualScope !== null && actualScope !== viewerScope) return null;
+    throw new Error("신원 기록을 불러올 수 없습니다.");
+  }
+  const data: T = await res.json();
+  return data.viewerScope === viewerScope ? data : null;
 }
 
 /* ── Hooks ── */
@@ -139,16 +151,36 @@ export function usePersonnelQuery(options?: {
 /** 개별 Personnel dossier. */
 export function usePersonnelByIdQuery(
   id: string,
-  options?: { initialData?: PersonnelDetailDto; enabled?: boolean },
+  initialData: PersonnelDetailDto,
 ) {
-  const refetchInterval = useRealtimeRefetchInterval(60_000);
   return useQuery({
-    queryKey: personnelKeys.byId(id),
-    queryFn: () => fetchPersonnelCharacterById(id),
-    staleTime: CHARACTER_STALE_TIME_MS,
-    refetchInterval,
-    refetchIntervalInBackground: false,
-    enabled: options?.enabled ?? true,
-    initialData: options?.initialData,
+    ...PERSONNEL_DETAIL_QUERY_OPTIONS,
+    queryKey: personnelKeys.detail(id, initialData.viewerScope),
+    queryFn: ({ signal }) => fetchScopedPersonnelData<PersonnelDetailDto>(
+      `/api/erp/personnel/${id}`,
+      initialData.viewerScope,
+      signal,
+    ),
+    refetchOnMount: initialData.historyUnavailable,
+    enabled: Boolean(id),
+    initialData,
+  });
+}
+
+export function useCharacterSessionActivityQuery(
+  id: string,
+  initialData: CharacterSessionActivityDto,
+) {
+  return useQuery({
+    ...PERSONNEL_DETAIL_QUERY_OPTIONS,
+    queryKey: personnelKeys.activity(id, initialData.viewerScope),
+    queryFn: ({ signal }) => fetchScopedPersonnelData<CharacterSessionActivityDto>(
+      `/api/erp/personnel/${id}/activity`,
+      initialData.viewerScope,
+      signal,
+    ),
+    refetchOnMount: initialData.historyUnavailable,
+    enabled: Boolean(id),
+    initialData,
   });
 }

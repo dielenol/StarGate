@@ -1098,89 +1098,11 @@
   letter-spacing: 0.12em;
 }
 
-.eventList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.eventCard {
-  position: relative;
-  overflow: hidden;
-  display: block;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--dossier-accent) 15%, var(--line));
-  border-radius: var(--radius-sm);
-  background:
-    linear-gradient(180deg, var(--dossier-accent-bg), transparent 58%),
-    var(--dossier-card-pattern),
-    var(--bg-2);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease,
-    transform 0.15s ease;
-}
-
-.eventCard--linked:hover {
-  border-color: var(--dossier-accent-dim);
-  background:
-    linear-gradient(180deg, var(--dossier-accent-bg-strong), transparent 58%),
-    var(--dossier-card-pattern),
-    var(--bg-2);
-  transform: translateY(-1px);
-}
-
-.eventCard__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.eventCode {
-  color: var(--dossier-accent);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 0.12em;
-}
-
 .eventMeta {
   color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: 14px;
   letter-spacing: 0.1em;
-}
-
-.eventTitle {
-  margin-top: 8px;
-  color: var(--ink-0);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.eventDesc {
-  margin: 8px 0 0;
-  color: var(--ink-1);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.sessionRole {
-  display: inline-flex;
-  width: fit-content;
-  margin-top: 8px;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  color: var(--ink-1);
-  background: var(--bg-1);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 0.08em;
 }
 
 .relationList {

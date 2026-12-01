@@ -16,7 +16,7 @@ interface TabConfig {
 const TABS: TabConfig[] = [
   { key: "dossier", label: "DOSSIER" },
   { key: "relations", label: "관계" },
-  { key: "sessions", label: "세션 출현" },
+  { key: "sessions", label: "세션 활동" },
   { key: "audit", label: "감사 로그" },
 ];
 

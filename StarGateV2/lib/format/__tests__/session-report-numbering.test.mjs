@@ -7,6 +7,30 @@ const { buildOperationReportNumbering } = await import(
 
 const createdAt = "2026-07-12T00:00:00.000Z";
 
+test("여러 자리 회차의 저장 번호와 첫 회차를 구분한다", () => {
+  const reports = [
+    { sessionId: "SERIES-10", sessionTitle: "작전 보고서 S1E10", reportNumber: "10", createdAt },
+    { sessionId: "SERIES-1", sessionTitle: "작전 보고서 S1E1", createdAt },
+  ];
+  const rows = buildOperationReportNumbering(reports);
+  assert.deepEqual(rows.map(({ number }) => number), ["01", "10"]);
+});
+
+test("저장 번호가 있는 정규·미니 보고서는 등록일과 상관없이 각 시리즈에 정렬된다", () => {
+  const report = (sessionId, reportNumber, day) => ({
+    sessionId, reportNumber, sessionTitle: "예시 작전", createdAt: new Date(2026, 0, day),
+  });
+  const rows = buildOperationReportNumbering([
+    report("EXAMPLE-B", "MINI09", 1),
+    report("NOSB-MINI-LULLABY-PART2", undefined, 7),
+    report("EXAMPLE-A", "MINI08", 2),
+    report("EXAMPLE-C", "10", 3),
+    report("NOSB-S1E9-NOVUS-ORDO-PART2", undefined, 5),
+    report("EXAMPLE-D", undefined, 1),
+  ]);
+  assert.deepEqual(rows.map(({ number }) => number), ["09.5", "10", "MINI07.5", "MINI08", "MINI09", "11"]);
+});
+
 test("마가렛 회수 1부는 정규 08이고 정규와 미니 사이에 정렬한다", () => {
   const previous = {
     sessionId: "NOSB-S1E7-DESIRE-PART2",

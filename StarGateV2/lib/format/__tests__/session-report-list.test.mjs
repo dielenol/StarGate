@@ -102,3 +102,16 @@ test("좌표가 있는 정규 보고서를 추가해도 미분류 카드 위치�
     ],
   );
 });
+
+test("추가된 미니 보고서는 기존 미분류 카드 다음 위치에 번호순으로 나타난다", () => {
+  const reports = [
+    report({ _id: "first", sessionId: "NOSB-MINI-LULLABY-PART1" }),
+    report({ _id: "second", sessionId: "NOSB-MINI-LULLABY-PART2" }),
+    report({ _id: "fourth", sessionId: "EXAMPLE-B", reportNumber: "MINI09" }),
+    report({ _id: "third", sessionId: "EXAMPLE-A", reportNumber: "MINI08" }),
+  ];
+  assert.deepEqual(
+    buildClientSessionReportList(reports).map(({ number, mapPoint: { x, y } }) => [number, x, y]),
+    [["MINI07", 48, 70], ["MINI07.5", 65, 61], ["MINI08", 20, 68], ["MINI09", 37, 59]],
+  );
+});

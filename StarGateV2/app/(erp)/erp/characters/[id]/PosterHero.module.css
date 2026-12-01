@@ -500,7 +500,7 @@
   padding-bottom: 8px;
   margin-bottom: 12px;
 }
-.hero__panelHead span:first-child {
+.hero__panelHead > span:first-child {
   color: var(--gold);
 }
 .hero__panelHeadLabel {
@@ -515,15 +515,31 @@
   color: var(--ink-3);
 }
 
-.hero__statusDot {
-  color: var(--gold);
+.hero__status {
+  color: var(--ink-3);
+  text-align: end;
+}
+
+.hero__status[data-deceased] {
+  color: var(--danger);
+}
+
+.hero__status .hero__statusDot {
+  color: inherit;
   font-size: 14px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
 }
 .hero__statusDot::before {
   content: "●";
-  color: var(--success, #6aa97c);
   margin-right: 4px;
+}
+
+.hero__statusDate {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-3);
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 /* HP/SAN — bar 한 줄 */

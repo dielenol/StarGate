@@ -272,7 +272,13 @@
 .mapPin__label {
   position: absolute;
   top: calc(var(--pin-anchor-y) + var(--pin-label-y));
-  left: calc(var(--pin-anchor-x) + var(--pin-label-x, 0px));
+  --pin-left: calc(var(--map-stage-width, 0px) * var(--map-x-fraction) - var(--pin-anchor-x));
+  --label-half: min(120px, 32vw);
+  left: clamp(
+    calc(var(--map-view-start, -10000px) - var(--pin-left) + var(--label-half) + 2px),
+    calc(var(--pin-anchor-x) + var(--pin-label-x, 0px)),
+    calc(var(--map-view-end, 10000px) - var(--pin-left) - var(--label-half) - 2px)
+  );
   z-index: 6;
   display: flex;
   width: 240px;

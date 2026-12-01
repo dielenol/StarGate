@@ -21,6 +21,7 @@ import {
   filterCharacterForGuest,
   stripDossierPersonalityObservations,
 } from "@/lib/personnel";
+import { loadCharacterSessionActivity } from "@/lib/personnel-detail";
 
 import type { ChangeLogsPanelMode } from "./ChangeLogsPanel";
 import CharacterDetailClient from "./CharacterDetailClient";
@@ -85,6 +86,7 @@ export default async function CharacterDetailPage({ params }: PageProps) {
     JSON.stringify(stripDossierPersonalityObservations(visibleCharacter)),
   ) as AgentCharacter;
   const canManageEquipment = canViewPersonalInventory(userId, role, character);
+  const activityPromise = loadCharacterSessionActivity(character, session.user, { allowPartial: true });
   let initialInventory: CharacterInventoryResponse = {
     inventory: [],
     entries: [],
@@ -114,6 +116,7 @@ export default async function CharacterDetailPage({ params }: PageProps) {
     };
   }
 
+  const initialSessionHistory = await activityPromise;
   return (
     <CharacterDetailClient
       character={serialized}
@@ -124,6 +127,7 @@ export default async function CharacterDetailPage({ params }: PageProps) {
       isGM={hasRole(role, "GM")}
       isOwner={isOwner}
       canManageEquipment={canManageEquipment}
+      initialSessionHistory={initialSessionHistory}
     />
   );
 }

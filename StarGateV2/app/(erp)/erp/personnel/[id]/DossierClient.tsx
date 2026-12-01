@@ -40,6 +40,12 @@ import {
   normalizeClearanceOverrides,
 } from "@/lib/personnel";
 import type { ClearanceOverrides, FieldGroup } from "@/lib/personnel";
+import type { PersonnelDetailDto } from "@/lib/personnel-detail";
+import {
+  buildPersonnelActivity,
+  findPersonnelReferenceReports,
+  getPersonnelActivityTimestamp,
+} from "@/lib/personnel-activity";
 import {
   getDepartmentLabel,
   getFactionScope,
@@ -58,6 +64,7 @@ import {
 } from "@/lib/format/personnel-name";
 import { formatDate as formatLibDate } from "@/lib/format/date";
 
+import PersonnelActivityList, { PersonnelReferenceReports } from "@/components/erp/PersonnelActivityList";
 import Box from "@/components/ui/Box/Box";
 import Button from "@/components/ui/Button/Button";
 import PageHead from "@/components/ui/PageHead/PageHead";
@@ -578,17 +585,6 @@ function KVEditSelectRow({
   );
 }
 
-/* ── Props ── */
-
-interface Props {
-  character: Character;
-  clearance: AgentLevel;
-  canEditDossier?: boolean;
-  canViewHonors?: boolean;
-  relatedReports?: RelatedFieldReport[];
-  relatedCharacters?: RelatedCharacterSummary[];
-}
-
 const HONOR_CATEGORY_LABEL: Record<string, string> = {
   NOVEX_PODIUM: "NOVEX",
   COMBAT: "전투",
@@ -617,59 +613,37 @@ function HonorRibbon({ item }: { item: HallOfFameHonorItem }) {
   );
 }
 
-interface RelatedFieldReport {
-  id: string;
-  sessionId: string;
-  sessionTitle: string;
-  locationLabel?: string;
-  createdAt?: string | Date;
+export default function DossierClient({ initialDetail }: { initialDetail: PersonnelDetailDto }) {
+  const characterId = initialDetail.character._id ? String(initialDetail.character._id) : "";
+  const { data: detail } = usePersonnelByIdQuery(characterId, initialDetail);
+  return detail ? (
+    <DossierContent {...detail} />
+  ) : (
+    <Box>
+      <p role="status">이 신원 기록에 대한 열람 권한을 다시 확인해 주세요.</p>
+      <Link href="/erp/personnel">신원조회로 돌아가기</Link>
+    </Box>
+  );
 }
 
-interface RelatedCharacterSummary {
-  id: string;
-  codename: string;
-  displayName: string;
-  type: Character["type"];
-  agentLevel?: AgentLevel;
-}
-
-/* ── Component ──
- *
- * Phase 3 — `/erp/personnel` dossier 는 lore-only readonly. play (게임 시트) 섹션은 모두 제거되었다.
- * 게임 시트 노출은 `/erp/characters/[id]` 라우트로 분리. AGENT/NPC 모두 진입 가능.
- */
-
-export default function DossierClient({
-  character: initialCharacter,
+function DossierContent({
+  character,
   clearance,
-  canEditDossier = false,
-  canViewHonors = false,
-  relatedReports = [],
-  relatedCharacters = [],
-}: Props) {
+  canEditDossier,
+  canViewHonors,
+  historyUnavailable,
+  relatedReports,
+  relatedCharacters,
+}: PersonnelDetailDto) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DossierTabKey>("dossier");
   const [guideOpen, setGuideOpen] = useState(false);
 
-  const characterId = initialCharacter._id
-    ? String(initialCharacter._id)
-    : null;
+  const characterId = character._id ? String(character._id) : null;
   const honorQuery = useHallOfFameCitations({
     characterId: characterId ?? undefined,
     enabled: canViewHonors && Boolean(characterId),
   });
-  const { data: detail } = usePersonnelByIdQuery(
-    characterId ?? "",
-    {
-      initialData: {
-        character: initialCharacter,
-        relatedReports,
-      },
-      enabled: Boolean(characterId),
-    },
-  );
-  const character = detail?.character ?? initialCharacter;
-  const currentRelatedReports = detail?.relatedReports ?? relatedReports;
   const honorItems = honorQuery.data?.items ?? [];
   const recentHonorItems = honorItems.slice(0, 3);
 
@@ -854,12 +828,8 @@ export default function DossierClient({
   const auditTimestamp = formatDate(character.updatedAt);
 
   const lore = character.lore;
-  const fieldEvents = (lore.appearsInEvents ?? []).filter(
-    (event): event is string =>
-      typeof event === "string" && event.trim().length > 0,
-  );
   const relatedReportBySessionId = new Map(
-    currentRelatedReports.map((report) => [report.sessionId, report]),
+    relatedReports.map((report) => [report.sessionId, report]),
   );
   const lifeStatusReport = character.lifeStatusEventId
     ? relatedReportBySessionId.get(character.lifeStatusEventId)
@@ -869,9 +839,6 @@ export default function DossierClient({
   );
   const relations = (lore.relations ?? []).filter(
     (relation) => relation.targetCodename.trim().length > 0,
-  );
-  const sessionAppearances = (lore.sessionAppearances ?? []).filter(
-    (appearance) => appearance.sessionId.trim().length > 0,
   );
   const personalityObservations = Array.isArray(lore.personalityObservations)
     ? lore.personalityObservations.filter(
@@ -884,33 +851,16 @@ export default function DossierClient({
           observation.evidence.length > 0,
       )
     : [];
-  const appearanceBySessionId = new Map(
-    sessionAppearances.map((appearance) => [appearance.sessionId, appearance]),
-  );
-  const knownFieldEventIds = new Set(fieldEvents);
-  const fieldActivityRows = [
-    ...fieldEvents.map((eventCode) => ({
-      eventCode,
-      appearance: appearanceBySessionId.get(eventCode),
-    })),
-    ...sessionAppearances
-      .filter((appearance) => !knownFieldEventIds.has(appearance.sessionId))
-      .map((appearance) => ({
-        eventCode: appearance.sessionId,
-        appearance,
-      })),
-  ];
-  const referenceReports = currentRelatedReports.filter(
-    (report) =>
-      !knownFieldEventIds.has(report.sessionId) &&
-      !appearanceBySessionId.has(report.sessionId),
-  );
+  const fieldActivityRows = buildPersonnelActivity(lore, relatedReports);
+  const referenceReports = findPersonnelReferenceReports(fieldActivityRows, relatedReports);
   const fieldEventCount = canIdentity ? fieldActivityRows.length : 0;
   const relationCount = canIdentity ? relations.length : 0;
-  const lastFieldEvent = fieldActivityRows.at(-1)?.eventCode;
-  const lastFieldReport = lastFieldEvent
-    ? relatedReportBySessionId.get(lastFieldEvent)
-    : undefined;
+  const latestActivity = fieldActivityRows[0];
+  const lastFieldActivity = latestActivity && getPersonnelActivityTimestamp(latestActivity) !== undefined
+    ? latestActivity
+    : fieldActivityRows.at(-1);
+  const lastFieldReport = lastFieldActivity?.report;
+  const lastFieldEvent = lastFieldActivity?.sessionId;
 
   const nameEn =
     canRealName && !isRedactedValue(lore.nameEn) ? lore.nameEn : null;
@@ -1601,7 +1551,7 @@ export default function DossierClient({
       return (
         <Box>
           <PanelTitle right={<ReqClrBadge required={reqIdentity} locked />}>
-            FIELD ACTIVITY · 현장 출현 이력
+            FIELD ACTIVITY · 세션별 활동
           </PanelTitle>
           <LockedSection
             variant="full"
@@ -1670,92 +1620,18 @@ export default function DossierClient({
           <PanelTitle
             right={<ReqClrBadge required={reqIdentity} locked={false} />}
           >
-            FIELD ACTIVITY · 현장 출현 이력
+            FIELD ACTIVITY · 세션별 활동
           </PanelTitle>
           {fieldActivityRows.length > 0 ? (
-            <div className={styles.eventList}>
-              {fieldActivityRows.map(({ eventCode, appearance }, index) => {
-              const report = relatedReportBySessionId.get(eventCode);
-              const eventTitle =
-                appearance?.sourceLabel ?? report?.sessionTitle ?? eventCode;
-              const eventMeta = report
-                ? [
-                    report.locationLabel,
-                    formatDate(report.createdAt),
-                  ].filter(Boolean).join(" · ")
-                : "연결된 작전 보고서 없음";
-              const eventDesc = appearance
-                ? appearance.summary
-                : report
-                  ? `작전 보고서에 연결된 현장 출현 기록입니다. ${eventMeta}`
-                  : "해당 인물은 이 작전 또는 사건의 참조 인물로 등재되어 있습니다.";
-              const cardBody = (
-                <>
-                  <div className={styles.eventCard__head}>
-                    <span className={styles.eventCode}>{eventCode}</span>
-                    <span className={styles.eventMeta}>
-                      출현 기록 {String(index + 1).padStart(2, "0")}
-                    </span>
-                  </div>
-                  <div className={styles.eventTitle}>{eventTitle}</div>
-                  {appearance?.role ? (
-                    <div className={styles.sessionRole}>{appearance.role}</div>
-                  ) : null}
-                  <p className={styles.eventDesc}>{eventDesc}</p>
-                </>
-              );
-
-              return report ? (
-                <Link
-                  key={`${eventCode}-${index}`}
-                  href={`/erp/sessions/report/${report.id}`}
-                  className={`${styles.eventCard} ${styles["eventCard--linked"]}`}
-                >
-                  {cardBody}
-                </Link>
-              ) : (
-                <article key={`${eventCode}-${index}`} className={styles.eventCard}>
-                  {cardBody}
-                </article>
-              );
-              })}
-            </div>
-          ) : (
-            <div className={styles.tabEmpty}>
-              현장 활동 기록 없음
-              <span className={styles.tabEmpty__hint}>
-                작전 출현 시 자동 등록됩니다
-              </span>
-            </div>
-          )}
+            <PersonnelActivityList rows={fieldActivityRows} />
+          ) : !historyUnavailable ? (
+            <div className={styles.tabEmpty}>등록된 세션 활동 없음</div>
+          ) : null}
+          {historyUnavailable ? (
+            <div className={styles.tabEmpty} role="status">일부 세션별 활동을 불러오지 못했습니다.</div>
+          ) : null}
         </Box>
-        {referenceReports.length > 0 ? (
-          <Box>
-            <PanelTitle>관련 작전 보고서</PanelTitle>
-            <nav aria-label="관련 작전 보고서" className={styles.eventList}>
-              {referenceReports.map((report) => (
-                <Link
-                  key={report.id}
-                  href={`/erp/sessions/report/${report.id}`}
-                  className={`${styles.eventCard} ${styles["eventCard--linked"]}`}
-                >
-                  <div className={styles.eventCard__head}>
-                    <span className={styles.eventCode}>{report.sessionId}</span>
-                    {report.createdAt ? (
-                      <span className={styles.eventMeta}>
-                        {formatDate(report.createdAt)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className={styles.eventTitle}>{report.sessionTitle}</div>
-                  {report.locationLabel ? (
-                    <p className={styles.eventDesc}>{report.locationLabel}</p>
-                  ) : null}
-                </Link>
-              ))}
-            </nav>
-          </Box>
-        ) : null}
+        <PersonnelReferenceReports reports={referenceReports} />
       </>
     );
   };
@@ -2228,13 +2104,13 @@ export default function DossierClient({
             </PanelTitle>
             {canIdentity ? (
               <dl className={styles.kv}>
-                <KVRow label="현장 출현">
+                <KVRow label="세션 활동">
                   <span className={styles.mono}>{fieldEventCount}회</span>
                 </KVRow>
                 <KVRow label="인적 관계">
                   <span className={styles.mono}>{relationCount}건</span>
                 </KVRow>
-                <KVRow label="최종 출현">
+                <KVRow label="최근 활동">
                   {lastFieldReport ? (
                     <Link
                       href={`/erp/sessions/report/${lastFieldReport.id}`}
@@ -2246,7 +2122,7 @@ export default function DossierClient({
                     <span className={styles.mono}>{lastFieldEvent}</span>
                   ) : (
                     <span className={styles.placeholder}>
-                      출현 기록 없음
+                      활동 기록 없음
                     </span>
                   )}
                 </KVRow>

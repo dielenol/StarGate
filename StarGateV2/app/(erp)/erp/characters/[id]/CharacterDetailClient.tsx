@@ -17,6 +17,8 @@ import { dashboardKeys } from "@/hooks/queries/useDashboardQuery";
 import { useCharacterInventory } from "@/hooks/queries/useInventoryQuery";
 
 import type { CharacterEditMode } from "@/lib/auth/rbac";
+import type { InitialCharacterSessionActivity } from "@/lib/personnel-detail";
+import { formatDateTime } from "@/lib/format/date";
 import { applyEquipmentAbilityOverrides } from "@/lib/equipment/equipment-ability-overrides";
 import { getCharacterDisplayName } from "@/lib/format/character-display";
 
@@ -38,6 +40,7 @@ import ChangeLogsPanel, {
 } from "./ChangeLogsPanel";
 import CharacterEquipmentPanel from "./CharacterEquipmentPanel";
 import CharacterEditForm from "./CharacterEditForm";
+import CharacterSessionActivity from "./CharacterSessionActivity";
 import PosterHero from "./PosterHero";
 
 import styles from "./page.module.css";
@@ -65,19 +68,14 @@ interface Props {
   /** 현재 로그인 사용자가 이 캐릭터의 실제 소유자인지 여부. */
   isOwner: boolean;
   canManageEquipment: boolean;
+  initialSessionHistory: InitialCharacterSessionActivity | null;
 }
 
 function formatCharacterTimestamp(value: Date | string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString("ko-KR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(date, "padded");
 }
 
 export default function CharacterDetailClient({
@@ -89,6 +87,7 @@ export default function CharacterDetailClient({
   isGM,
   isOwner,
   canManageEquipment,
+  initialSessionHistory,
 }: Props) {
   const canEdit = editMode !== "none";
   const router = useRouter();
@@ -285,10 +284,19 @@ export default function CharacterDetailClient({
         quote={character.lore.quote}
         playSheet={character.play}
         abilities={effectiveAbilities}
+        lifeStatus={character.lifeStatus}
+        lifeStatusAt={character.lifeStatusAt}
       />
 
       <div className={styles.main}>
         <AgentSections character={character} />
+
+        {initialSessionHistory ? (
+          <CharacterSessionActivity
+            characterId={characterId}
+            initialHistory={initialSessionHistory}
+          />
+        ) : null}
 
         <CharacterEquipmentPanel
           characterId={characterId}

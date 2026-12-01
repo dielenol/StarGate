@@ -1,64 +1,42 @@
 import { NextResponse } from "next/server";
 
-import { canViewCharacter } from "@/lib/auth/access-policy";
 import { getActiveSession } from "@/lib/auth/active-session";
-import {
-  getOwnedDataViewerId,
-  isMemberErpViewer,
-} from "@/lib/auth/guest";
 import { findCharacterById } from "@/lib/db/characters";
 import { isValidObjectId } from "@/lib/db/utils";
-import {
-  filterCharacterByClearance,
-  filterCharacterForGuest,
-  getEffectivePersonnelClearance,
-} from "@/lib/personnel";
-import { findPersonnelRelatedReports } from "@/lib/personnel-related-reports";
+import { getPersonnelViewerScope, loadPersonnelDetail } from "@/lib/personnel-detail";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
+const headers = { "Cache-Control": "private, no-store" };
+
 export async function GET(_request: Request, context: RouteContext) {
   const session = await getActiveSession();
   if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
   }
 
   const { id } = await context.params;
   if (!isValidObjectId(id)) {
-    return NextResponse.json({ error: "잘못된 ID 형식입니다." }, { status: 400 });
+    return NextResponse.json({ error: "잘못된 ID 형식입니다." }, { status: 400, headers });
   }
 
   try {
     const character = await findCharacterById(id);
-    if (!character || !canViewCharacter(session.user.role, character)) {
+    const detail = character ? await loadPersonnelDetail(character, session.user) : null;
+    if (!detail) {
       return NextResponse.json(
         { error: "캐릭터를 찾을 수 없습니다." },
-        { status: 404 },
+        { status: 404, headers },
       );
     }
 
-    const clearance = getEffectivePersonnelClearance(
-      getOwnedDataViewerId(session.user),
-      session.user.role,
-      character,
+    return NextResponse.json(detail, { headers });
+  } catch {
+    return NextResponse.json(
+      { error: "신원조회 상세 조회 실패" },
+      { status: 500, headers: { ...headers, "X-Personnel-Viewer-Scope": getPersonnelViewerScope(session.user) } },
     );
-    const isMemberViewer = isMemberErpViewer(session.user);
-    const filtered = isMemberViewer
-      ? filterCharacterByClearance(character, clearance)
-      : filterCharacterForGuest(character);
-    const relatedReports = isMemberViewer
-      ? await findPersonnelRelatedReports(
-          filtered.lore,
-          filtered.codename,
-          session.user.role,
-        )
-      : [];
-    return NextResponse.json({ character: filtered, relatedReports });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "신원조회 상세 조회 실패";
-    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

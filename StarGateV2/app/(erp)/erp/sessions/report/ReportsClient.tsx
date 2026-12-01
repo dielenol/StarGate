@@ -67,6 +67,7 @@ const REPORT_PIN_CARD_LAYOUTS: Record<string, PinCardLayout> = {
   // 뉴욕 기준점의 왼쪽으로 펼쳐 브라질 카드와 모바일 지도 경계를 피한다.
   "09": { x: -154, y: 40, labelX: -54, labelY: 114 },
   "09.5": { x: -153, y: -121, labelX: -54, labelY: 114 },
+  "10": { x: 0, y: -196, labelX: -95, labelY: -122 },
   MINI01: { x: -92, y: -112 },
   // 최소 지도 폭에서도 주변 정규 회차의 카드와 번호를 가리지 않게 분산한다.
   MINI02: { x: 20, y: 120, labelY: 0 },
@@ -76,6 +77,8 @@ const REPORT_PIN_CARD_LAYOUTS: Record<string, PinCardLayout> = {
   MINI06: { x: -16, y: -165, labelX: 132 },
   MINI07: { x: -32, y: 36 },
   "MINI07.5": { x: 32, y: 36 },
+  MINI08: { x: 0, y: -16, labelX: -40, labelY: 58 },
+  MINI09: { ...DEFAULT_PIN_CARD_LAYOUT, labelX: -116 },
 };
 
 function getPinCardLayout(reportNumber: string): PinCardLayout {
@@ -116,7 +119,10 @@ function ReportMapViewport({ children }: { children: ReactNode }) {
     if (!viewport || !stage || !overviewWindow) return;
 
     const updatePosition = () => {
-      const { clientWidth, scrollWidth } = viewport;
+      const { clientWidth, scrollWidth, scrollLeft } = viewport;
+      viewport.style.setProperty("--map-stage-width", `${stage.clientWidth}px`);
+      viewport.style.setProperty("--map-view-start", `${scrollLeft}px`);
+      viewport.style.setProperty("--map-view-end", `${scrollLeft + clientWidth}px`);
       const maxScroll = scrollWidth - clientWidth;
       if (maxScroll <= 1) {
         setPosition("fit");
@@ -235,6 +241,7 @@ export default function ReportsClient({
               series === "mini" ? IconReportMini : IconReportDocument;
             const style = {
               "--x": `${point.x}%`,
+              "--map-x-fraction": point.x / 100,
               "--y": `${point.y}%`,
               ...getPinLineStyle(pinLayout),
             } as CSSProperties;
