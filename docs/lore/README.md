@@ -211,6 +211,7 @@ YAML 블록에 다음 필드를 기본으로 둔다 (일관성용 권장이며 �
 
 - 이 폴더의 산문은 lore 도메인에, 구조화 NPC / Faction / Institution / Equipment / Consumable / Catalog 문서는 `StarGateV2/docs/spec/`에 저장한다.
 - 세션 sync coverage는 `Session Coverage Identity`, `NPC Approval Ledger`, `Visual Asset Ledger`, `Personality Evidence Ledger`를 유지한다. 원본이 없으면 checker가 허용하는 정확한 `not-applicable:` 또는 `skipped: source unavailable — ...` 사유를 남기며 apply 승인으로 취급하지 않는다.
+- 회차별 인물 대조에는 발화자와 함께 사진, 회상, 비교, 다른 사람의 언급을 포함한다. 같은 이름의 다른 인물과 복제체는 원문에서 신원을 확인한다. 활동과 단순 참조를 구분해 보고서와 위키에 연결한 뒤, 신원조회와 요원 캐릭터 상세에서 상위·하위 등급으로 본문과 링크를 확인한다. 제한 회차 원문과 인물별 검토 자료는 비공개 보관소에서 관리한다.
 - 새 문서나 coverage note를 추가한 변경은 이 README 인덱스를 같은 패스에서 갱신한다.
 
 ## 결정적 감사 명령
