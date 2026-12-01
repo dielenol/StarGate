@@ -82,7 +82,8 @@ export async function syncPersonnelHistory(db, client, manifests, execute = fals
       const report = await db.collection("session_reports").findOne({ sessionId: doc._id }, {
         session, projection: { minRole: 1, relatedPersonnelCodenames: 1 },
       });
-      assert.equal(report?.minRole, doc.minRole, `${doc._id} 원본 보고서 열람 등급`);
+      // 원본이 공개되어도 인물 기록에는 검토 당시의 V 등급을 적용한다.
+      assert.ok(report?.minRole === "U" || report?.minRole === "V", `${doc._id} 원본 보고서 열람 등급`);
       assert.deepEqual([...(report.relatedPersonnelCodenames ?? [])].sort(), [...codes].sort(), `${doc._id} 인물 연결 범위`);
       const characters = await db.collection("characters").find({ codename: { $in: codes } }, {
         session, projection: { codename: 1 },
