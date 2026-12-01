@@ -410,6 +410,43 @@ test("두 상세의 보고서 링크는 명시적 참조 전용과 문서·인�
   assert.deepEqual(guest.referenceReports, []);
 });
 
+test("보고서가 U로 공개되어도 V·GM에게만 기존 인물 기록 판정을 표시한다", async () => {
+  seed();
+  const activitySession = memberSessions[0];
+  const ordinarySession = "PUBLIC-REPORT-WITHOUT-PERSONNEL-RECORD";
+  state.reports.find((row) => row.sessionId === referenceSession).minRole = "U";
+  state.reports.find((row) => row.sessionId === activitySession).minRole = "U";
+  state.reports.push(report(ordinarySession, "U"));
+  const context = { params: Promise.resolve({ id: "char-id" }) };
+  const request = new Request("http://local.test/api/erp/personnel/char-id");
+
+  for (const role of ["V", "GM", "A", "U"]) {
+    state.session = { user: viewer(role, { id: role === "A" ? "owner" : "viewer" }) };
+    const canSeePrivateRecords = role === "V" || role === "GM";
+    const readsBefore = state.queries.length;
+    const dossier = await (await GET(request, context)).json();
+    const activity = await (await GET_ACTIVITY(request, context)).json();
+
+    for (const reports of [dossier.relatedReports, activity.referenceReports]) {
+      const reference = reports.find((row) => row.sessionId === referenceSession);
+      assert.equal(reference.id, "report-" + referenceSession);
+      assert.equal(reference.personnelRecordStatus, canSeePrivateRecords ? "reference-only" : undefined);
+      const ordinary = reports.find((row) => row.sessionId === ordinarySession);
+      assert.equal(ordinary.id, "report-" + ordinarySession);
+      assert.equal(ordinary.personnelRecordStatus, undefined);
+    }
+
+    const lore = dossier.character.lore;
+    assert.equal(lore.personalityObservations?.some((row) => row.sessionId === activitySession) ?? false, canSeePrivateRecords);
+    assert.equal(lore.relations.some((row) => row.sourceEvent === activitySession), canSeePrivateRecords);
+    assert.equal(activity.activity.some((row) => row.sessionId === activitySession), canSeePrivateRecords);
+    if (!canSeePrivateRecords) {
+      assert.equal(state.queries.length, readsBefore);
+      assert.equal(activity.referenceReports.find((row) => row.sessionId === activitySession).id, "report-" + activitySession);
+    }
+  }
+});
+
 test("캐릭터 행적 캐시는 새 기록과 보고서 제한을 재조회하고 접근 거부 응답에서 기록을 지운다", async () => {
   seed();
   state.session = { user: viewer("V") };

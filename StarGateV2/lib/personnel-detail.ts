@@ -126,14 +126,19 @@ async function loadPersonnelSessionHistory(
       .map((report) => report.sessionId),
   );
   const reports = reportRefs.map<PersonnelRelatedReport>(({ minRole, ...report }) => {
-    if (!canSeeRestrictedIdentity || entriesUnavailable || minRole !== "V" || activitySessions.has(report.sessionId)) {
+    if (
+      !canSeeRestrictedIdentity ||
+      entriesUnavailable ||
+      (minRole !== "V" && minRole !== "U") ||
+      activitySessions.has(report.sessionId)
+    ) {
       return report;
     }
+    const referenceOnly = referenceOnlySessions.has(report.sessionId);
+    if (!referenceOnly && minRole !== "V") return report;
     return {
       ...report,
-      personnelRecordStatus: referenceOnlySessions.has(report.sessionId)
-        ? "reference-only"
-        : "pending-review",
+      personnelRecordStatus: referenceOnly ? "reference-only" : "pending-review",
     };
   });
 
